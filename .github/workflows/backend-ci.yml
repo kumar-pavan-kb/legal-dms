@@ -1,0 +1,28 @@
+name: Backend CI/CD Pipeline
+on:
+  push:
+    branches: ["main", "develop"]
+  pull_request:
+    branches: ["main", "develop"]
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff mypy pytest httpx
+          pip install -r backend/requirements.txt
+      - name: Lint with Ruff
+        run: ruff check backend/
+      - name: Static Type Checking with Mypy
+        run: mypy backend/
+      - name: Run Pytest
+        run: pytest backend/tests/

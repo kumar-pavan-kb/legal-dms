@@ -1,0 +1,30 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: securepassword123
+      POSTGRES_DB: legal_docs_db
+    ports: [ "5432:5432" ]
+    volumes: [ "pgdata:/var/lib/postgresql/data" ]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports: [ "6379:6379" ]
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: securepassword123
+    command: server /data --console-address ":9001"
+    ports: [ "9000:9000", "9001:9001" ]
+    volumes: [ "miniodata:/data" ]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  miniodata:
