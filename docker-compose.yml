@@ -1,4 +1,3 @@
-version: '3.8'
 services:
   postgres:
     image: postgres:16-alpine
@@ -14,17 +13,15 @@ services:
     image: redis:7-alpine
     ports: [ "6379:6379" ]
     restart: unless-stopped
-
-  minio:
-    image: minio/minio:latest
-    environment:
-      MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: securepassword123
-    command: server /data --console-address ":9001"
-    ports: [ "9000:9000", "9001:9001" ]
-    volumes: [ "miniodata:/data" ]
+  seaweedfs:
+    image: chrislusf/seaweedfs
+    command: "server -dir=/data -s3"
+    ports:
+      - "8333:8333" # S3 API port
+      - "9333:9333" # Master server port
+    volumes:
+      - "seaweeddata:/data"
     restart: unless-stopped
-
 volumes:
   pgdata:
-  miniodata:
+  seaweeddata:
