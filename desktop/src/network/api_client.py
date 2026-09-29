@@ -1,0 +1,69 @@
+import os
+from threading import Lock
+from typing import Any
+
+import httpx
+
+
+class ApiClient:
+    _instance: ApiClient | None = None
+    _instance_lock = Lock()
+
+    def __new__(cls, *args: Any, **kwargs: Any) -> ApiClient:
+        with cls._instance_lock:
+            if cls._instance is None:
+                cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __init__(self, base_url: str | None = None, timeout: float = 30.0) -> None:
+        if getattr(self, "_initialized", False):
+            return
+
+        api_base_url = base_url or os.getenv(
+            "LEGAL_DMS_API_URL", "http://127.0.0.1:8000/api/v1"
+        )
+        self._client = httpx.Client(base_url=api_base_url.rstrip("/"), timeout=timeout)
+        self._token: str | None = None
+        self._initialized = True
+
+    @property
+    def token(self) -> str | None:
+        return self._token
+
+    def set_token(self, token: str | None) -> None:
+        self._token = token.strip() if token else None
+
+    def clear_token(self) -> None:
+        self._token = None
+
+    def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        headers = httpx.Headers(kwargs.pop("headers", None))
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+
+        request_url = url
+        if not url.startswith(("http://", "https://")):
+            request_url = url.lstrip("/")
+
+        return self._client.request(method, request_url, headers=headers, **kwargs)
+
+    def get(self, url: str, **kwargs: Any) -> httpx.Response:
+        return self.request("GET", url, **kwargs)
+
+    def post(self, url: str, **kwargs: Any) -> httpx.Response:
+        return self.request("POST", url, **kwargs)
+
+    def put(self, url: str, **kwargs: Any) -> httpx.Response:
+        return self.request("PUT", url, **kwargs)
+
+    def patch(self, url: str, **kwargs: Any) -> httpx.Response:
+        return self.request("PATCH", url, **kwargs)
+
+    def delete(self, url: str, **kwargs: Any) -> httpx.Response:
+        return self.request("DELETE", url, **kwargs)
+
+    def close(self) -> None:
+        self._client.close()
+
+
+api_client = ApiClient()

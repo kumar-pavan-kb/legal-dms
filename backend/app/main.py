@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 # Import routers
-from app.api.v1 import documents
+from app.api.v1 import auth, documents
 
 # Import core infrastructure
 from app.core.database import engine
@@ -33,6 +33,7 @@ app = FastAPI(
 
 # Register endpoints
 app.include_router(documents.router, prefix="/api/v1/documents")
+app.include_router(auth.router, prefix="/api/v1")
 
 
 @app.get("/")
