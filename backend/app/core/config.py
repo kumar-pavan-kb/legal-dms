@@ -21,7 +21,7 @@ class Settings(BaseSettings):
         extra = "ignore"  # Prevents crashes when reading extra .env variables
 
 
-settings = Settings()
+settings = Settings()  # type: ignore[call-arg]
 
 
 # Restored as a function to resolve the TypeError in database.py

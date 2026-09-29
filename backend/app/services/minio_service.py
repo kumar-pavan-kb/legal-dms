@@ -1,6 +1,6 @@
 import os
 
-import aioboto3
+import aioboto3  # type: ignore
 from fastapi import UploadFile
 
 S3_ENDPOINT = os.getenv("S3_ENDPOINT", "http://localhost:8333")
