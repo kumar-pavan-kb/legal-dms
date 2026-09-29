@@ -21,6 +21,7 @@ async def get_db():
             await session.close()
 
 
+@router.post("/upload", response_model=DocumentResponse)
 @router.post("/", response_model=DocumentResponse)
 async def upload_new_document(
     # This line tells FastAPI to generate a "Choose File" button in Swagger UI

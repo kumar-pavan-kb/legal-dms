@@ -1,7 +1,9 @@
+from PySide6.QtCore import Slot
 from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -16,6 +18,8 @@ class MainWindow(QMainWindow):
     ) -> None:
         super().__init__(parent)
         self._view_model = view_model or MainViewModel(parent=self)
+        self._view_model.upload_succeeded.connect(self._on_upload_succeeded)
+        self._view_model.upload_failed.connect(self._on_upload_failed)
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -45,3 +49,13 @@ class MainWindow(QMainWindow):
         )
         if file_path:
             self._view_model.upload_document(file_path)
+
+    @Slot(str)
+    def _on_upload_succeeded(self, filename: str) -> None:
+        QMessageBox.information(
+            self, "Upload complete", f"{filename} uploaded successfully."
+        )
+
+    @Slot(str)
+    def _on_upload_failed(self, message: str) -> None:
+        QMessageBox.critical(self, "Upload failed", message)

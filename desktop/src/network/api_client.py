@@ -1,15 +1,15 @@
 import os
 from threading import Lock
-from typing import Any
+from typing import Any, self
 
 import httpx
 
 
 class ApiClient:
-    _instance: ApiClient | None = None
+    _instance: self | None = None
     _instance_lock = Lock()
 
-    def __new__(cls, *args: Any, **kwargs: Any) -> ApiClient:
+    def __new__(cls, *args: Any, **kwargs: Any) -> self:
         with cls._instance_lock:
             if cls._instance is None:
                 cls._instance = super().__new__(cls)

@@ -31,7 +31,7 @@ class _LoginWorker(QRunnable):
             response.raise_for_status()
             payload = response.json()
             if not isinstance(payload, dict):
-                raise ValueError("The server returned an invalid login response.")
+                raise TypeError("The server returned an invalid login response.")
             self.signals.succeeded.emit(payload)
         except httpx.HTTPStatusError as error:
             self.signals.failed.emit(self._response_error(error.response))
