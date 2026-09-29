@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from app.core.database import session_factory
+from app.core.database import get_db
 from app.models.document import Document
 from app.schemas.doc_schema import DocumentResponse
 
@@ -11,15 +11,6 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Documents"])
-
-
-async def get_db():
-    """Dependency to safely yield a database session for each request."""
-    async with session_factory() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
 
 
 @router.post("/upload", response_model=DocumentResponse)

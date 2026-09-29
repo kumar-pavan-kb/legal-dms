@@ -6,6 +6,7 @@ alembic>=1.13.1
 pydantic>=2.7.0
 pydantic-settings>=2.2.1
 passlib[bcrypt]>=1.7.4
+bcrypt<5
 PyJWT>=2.8.0
 python-multipart>=0.0.9
 zstandard>=0.22.0
