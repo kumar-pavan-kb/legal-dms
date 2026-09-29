@@ -56,7 +56,9 @@ class UserCreate(BaseModel):
 
 # 2. Create the registration endpoint
 @router.post("/register", status_code=201)
-async def register_user(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+async def register_user(
+    user_in: UserCreate, db: Annotated[AsyncSession, Depends(get_db)]
+):
     """Register a new secure user into the system."""
     # Hash the raw password
     hashed_pw = pwd_context.hash(user_in.password)
