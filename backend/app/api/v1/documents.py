@@ -1,4 +1,5 @@
 import uuid
+from typing import Annotated
 
 from app.core.database import session_factory
 from app.models.document import Document
@@ -25,8 +26,8 @@ async def get_db():
 @router.post("/", response_model=DocumentResponse)
 async def upload_new_document(
     # This line tells FastAPI to generate a "Choose File" button in Swagger UI
-    file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db),
+    file: Annotated[UploadFile, File(...)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Streams a physical file to SeaweedFS and saves metadata to PostgreSQL."""
 
@@ -36,7 +37,7 @@ async def upload_new_document(
     # 2. Stream the file into SeaweedFS
     try:
         await upload_document_stream(file, unique_id)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise HTTPException(
             status_code=500, detail=f"Failed to stream file to SeaweedFS: {e!s}"
         )
