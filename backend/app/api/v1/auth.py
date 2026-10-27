@@ -1,15 +1,16 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 import jwt
-from app.core.config import settings
-from app.core.database import get_db
-from app.core.security import verify_password
-from app.models.user import User
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.security import verify_password
+from app.models.user import User
 
 router = APIRouter()
 
@@ -30,7 +31,7 @@ async def login(
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
     # 2. Generate JWT Token
-    expire = datetime.now(timezone.utc) + timedelta(
+    expire = datetime.now(UTC) + timedelta(
         minutes=settings.access_token_expire_minutes
     )
     to_encode: dict[str, Any] = {"sub": user.username, "exp": expire}
