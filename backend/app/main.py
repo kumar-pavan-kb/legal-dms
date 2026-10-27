@@ -1,14 +1,13 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from sqlalchemy import text
-
 # Import routers
 from app.api.v1 import auth, documents
 
 # Import core infrastructure
 from app.core.database import engine
 from app.models.base import Base
+from fastapi import FastAPI
+from sqlalchemy import text
 
 
 @asynccontextmanager

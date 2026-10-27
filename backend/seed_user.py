@@ -1,10 +1,9 @@
 import asyncio
 
-from sqlalchemy.ext.asyncio import async_sessionmaker
-
 from app.core.database import engine
 from app.core.security import password_context
 from app.models.user import User
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 
 async def seed_user() -> None:

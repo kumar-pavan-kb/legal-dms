@@ -3,15 +3,14 @@ import uuid
 from typing import Annotated
 
 import zstandard as zstd
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.database import get_db
 from app.models.document import Document
 from app.schemas.doc_schema import DocumentResponse
 
 # Import your SeaweedFS streaming service
 from app.services.minio_service import upload_document_stream
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Documents"])
 
