@@ -45,7 +45,7 @@ class MainWindow(QMainWindow):
             self,
             "Select Document",
             "",
-            "Documents (*.pdf *.docx *.txt)",
+            "Documents (*.pdf *.txt)",
         )
         if file_path:
             self._view_model.upload_document(file_path)

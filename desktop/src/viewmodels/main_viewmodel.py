@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import httpx
-import zstandard
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 
 from ..network.api_client import ApiClient, api_client
@@ -24,20 +23,7 @@ class _UploadWorker(QRunnable):
     def run(self) -> None:
         filename = Path(self.file_path).name
         try:
-            with open(self.file_path, "rb") as document_file:
-                original_bytes = document_file.read()
-
-            compressed_bytes = zstandard.ZstdCompressor().compress(original_bytes)
-            response = self.client.post(
-                "http://localhost:8000/api/v1/documents/upload",
-                files={
-                    "file": (
-                        filename,
-                        compressed_bytes,
-                        "application/octet-stream",
-                    )
-                },
-            )
+            response = self.client.upload_document(self.file_path)
             response.raise_for_status()
             self.signals.succeeded.emit(filename)
         except httpx.HTTPStatusError as error:
@@ -46,8 +32,8 @@ class _UploadWorker(QRunnable):
             self.signals.failed.emit(
                 "Unable to connect to the server. Check your connection and try again."
             )
-        except (OSError, zstandard.ZstdError) as error:
-            self.signals.failed.emit(f"Unable to prepare the document: {error}")
+        except OSError as error:
+            self.signals.failed.emit(f"Unable to read the document: {error}")
         finally:
             self.signals.finished.emit(self)
 
