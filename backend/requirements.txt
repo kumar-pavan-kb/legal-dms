@@ -18,3 +18,4 @@ redis>=5.0.3
 cryptography>=41.0.0
 aioboto3[s3]>=11.0.0
 python-multipart
+types-passlib
