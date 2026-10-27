@@ -20,3 +20,4 @@ aioboto3[s3]>=11.0.0
 python-multipart
 types-passlib
 ruff
+greenlet>=3.0.3
