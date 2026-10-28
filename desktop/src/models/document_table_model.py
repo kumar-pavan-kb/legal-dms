@@ -1,0 +1,52 @@
+from typing import Any
+
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+
+
+class DocumentTableModel(QAbstractTableModel):
+    HEADERS = ("Filename", "Upload Date", "Compressed", "ID")
+    DATA_KEYS = ("filename", "upload_date", "is_compressed", "id")
+
+    def __init__(
+        self,
+        documents: list[dict[str, Any]],
+        parent: Any | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._documents = documents
+
+    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
+        if parent.isValid():
+            return 0
+        return len(self._documents)
+
+    def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
+        if parent.isValid():
+            return 0
+        return len(self.HEADERS)
+
+    def data(
+        self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole
+    ) -> Any | None:
+        if (
+            not index.isValid()
+            or role != Qt.ItemDataRole.DisplayRole
+            or index.row() >= len(self._documents)
+            or index.column() >= len(self.DATA_KEYS)
+        ):
+            return None
+        return self._documents[index.row()].get(self.DATA_KEYS[index.column()])
+
+    def headerData(
+        self,
+        section: int,
+        orientation: Qt.Orientation,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ) -> Any | None:
+        if role != Qt.ItemDataRole.DisplayRole:
+            return None
+        if orientation == Qt.Orientation.Horizontal and 0 <= section < len(
+            self.HEADERS
+        ):
+            return self.HEADERS[section]
+        return None

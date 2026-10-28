@@ -8,8 +8,10 @@ from app.models.document import Document
 from app.schemas.doc_schema import DocumentResponse
 
 # Import your SeaweedFS streaming service
-from app.services.minio_service import upload_document_stream
+from app.services.minio_service import download_document_stream, upload_document_stream
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Documents"])
@@ -69,3 +71,47 @@ async def upload_new_document(
     await db.refresh(new_doc)
 
     return new_doc
+
+
+@router.get("/", response_model=list[DocumentResponse])
+async def get_documents(db: Annotated[AsyncSession, Depends(get_db)]):
+    """Fetch all documents to populate the desktop UI table."""
+    result = await db.execute(select(Document))
+    return result.scalars().all()
+
+
+@router.get("/{document_id}/stream")
+async def stream_document(
+    document_id: int, db: Annotated[AsyncSession, Depends(get_db)]
+):
+    """Fetch docket metadata, pull from SeaweedFS, and stream decompressed bytes."""
+    result = await db.execute(select(Document).where(Document.id == document_id))
+    doc = result.scalar_one_or_none()
+
+    if not doc:
+        raise HTTPException(status_code=404, detail="Docket not found")
+
+    raw_stream = download_document_stream(doc.seaweedfs_file_id)
+
+    async def decompressed_generator():
+        decompressor = zstd.ZstdDecompressor().decompressobj()
+        async for chunk in raw_stream:
+            # Decompress each 64KB chunk on the fly as it arrives from SeaweedFS
+            yield decompressor.decompress(chunk)
+
+    final_stream = decompressed_generator() if doc.is_compressed else raw_stream
+    clean_filename = doc.filename.replace(".zst", "")
+    content_type = (
+        "application/pdf"
+        if clean_filename.lower().endswith(".pdf")
+        else "application/octet-stream"
+    )
+
+    return StreamingResponse(
+        final_stream,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{clean_filename}"',
+            "Accept-Ranges": "bytes",
+        },
+    )

@@ -1,10 +1,13 @@
 {
-  "python.formatting.provider": "none",
-  "editor.formatOnSave": true,
-  "editor.codeActionsOnSave": {
-    "source.fixAll.ruff": "explicit",
-    "source.organizeImports.ruff": "explicit"
-  },
-  "python.analysis.typeCheckingMode": "strict",
-  "python.terminal.useEnvFile": true
+    "python.analysis.typeCheckingMode": "strict",
+    "python.terminal.useEnvFile": true,
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.fixAll.ruff": "explicit",
+            "source.organizeImports.ruff": "explicit"
+        }
+    },
+    "mypy-type-checker.args": ["--ignore-missing-imports"]
 }

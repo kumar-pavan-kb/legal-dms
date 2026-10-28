@@ -1,4 +1,5 @@
 import os
+from collections.abc import AsyncGenerator
 
 import aioboto3  # type: ignore
 from fastapi import UploadFile
@@ -27,3 +28,19 @@ async def upload_document_stream(file: UploadFile, unique_file_id: str) -> None:
             unique_file_id,
             ExtraArgs={"ContentType": safe_content_type},
         )
+
+
+async def download_document_stream(unique_file_id: str) -> AsyncGenerator[bytes, None]:
+    """Stream a document in chunks from SeaweedFS."""
+    session = aioboto3.Session()
+    async with session.client(  # type: ignore
+        "s3",
+        endpoint_url=S3_ENDPOINT,
+        aws_access_key_id=S3_ACCESS_KEY,
+        aws_secret_access_key=S3_SECRET_KEY,
+    ) as s3_client:
+        response = await s3_client.get_object(Bucket=BUCKET_NAME, Key=unique_file_id)
+
+        # Yield the file in 64KB chunks directly from the SeaweedFS stream
+        async for chunk in response["Body"].iter_chunks(65536):
+            yield chunk

@@ -51,6 +51,22 @@ class ApiClient:
     def get(self, url: str, **kwargs: Any) -> httpx.Response:
         return self.request("GET", url, **kwargs)
 
+    async def get_documents(self) -> list[dict[str, Any]]:
+        headers = {}
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+
+        try:
+            async with httpx.AsyncClient(
+                base_url=str(self._client.base_url), timeout=self._client.timeout
+            ) as client:
+                response = await client.get("documents/", headers=headers)
+                response.raise_for_status()
+                return response.json()
+        except httpx.HTTPError as error:
+            print(f"Error fetching documents: {error}")
+            raise
+
     def post(self, url: str, **kwargs: Any) -> httpx.Response:
         return self.request("POST", url, **kwargs)
 
