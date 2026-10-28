@@ -17,5 +17,5 @@ class DocumentFetcherThread(QThread):
         try:
             documents = asyncio.run(self._client.get_documents())
             self.success_signal.emit(documents)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             self.error_signal.emit(str(error))

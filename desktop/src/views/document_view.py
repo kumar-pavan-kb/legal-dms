@@ -33,7 +33,7 @@ class DocumentUploaderThread(QThread):
             response = self._client.upload_document(self.file_path)
             response.raise_for_status()
             self.success_signal.emit()
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             self.error_signal.emit(str(error))
 
 
@@ -47,7 +47,16 @@ class DocumentViewerWindow(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         self.web_view = QWebEngineView()
-        # Hit the new FastAPI streaming endpoint directly
+
+        # Explicitly enable the native Chromium PDF Viewer
+        self.web_view.settings().setAttribute(
+            QWebEngineSettings.WebAttribute.PdfViewerEnabled, True
+        )
+        self.web_view.settings().setAttribute(
+            QWebEngineSettings.WebAttribute.PluginsEnabled, True
+        )
+
+        # Hit the FastAPI streaming endpoint
         url = QUrl(f"http://127.0.0.1:8000/api/v1/documents/{document_id}/stream")
         self.web_view.setUrl(url)
 
@@ -120,29 +129,3 @@ class DocumentView(QWidget):
         if document_id:
             self.viewer_window = DocumentViewerWindow(str(document_id))
             self.viewer_window.show()
-
-
-class DocumentViewerWindow(QWidget):
-    def __init__(self, document_id: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(f"Legal DMS - Document Viewer (ID: {document_id})")
-        self.resize(1024, 768)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-
-        self.web_view = QWebEngineView()
-
-        # Explicitly enable the native Chromium PDF Viewer
-        self.web_view.settings().setAttribute(
-            QWebEngineSettings.WebAttribute.PdfViewerEnabled, True
-        )
-        self.web_view.settings().setAttribute(
-            QWebEngineSettings.WebAttribute.PluginsEnabled, True
-        )
-
-        # Hit the FastAPI streaming endpoint
-        url = QUrl(f"http://127.0.0.1:8000/api/v1/documents/{document_id}/stream")
-        self.web_view.setUrl(url)
-
-        layout.addWidget(self.web_view)
