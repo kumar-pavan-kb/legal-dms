@@ -1,5 +1,5 @@
-import boto3
-from botocore.client import Config
+import boto3  # type: ignore
+from botocore.client import Config  # type: ignore
 
 # Ensure these keys match the values in your backend/.env file
 s3 = boto3.client(

@@ -2,7 +2,7 @@ import os
 from collections.abc import AsyncGenerator
 
 import aioboto3  # type: ignore
-from botocore.config import Config
+from botocore.config import Config  # type: ignore
 from fastapi import UploadFile
 
 # Read from the exact variables used in your .env file
