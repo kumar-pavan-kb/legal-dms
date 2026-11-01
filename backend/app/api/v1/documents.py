@@ -9,7 +9,7 @@ from app.schemas.doc_schema import DocumentResponse
 
 # Import your SeaweedFS streaming service
 from app.services.minio_service import download_document_stream, upload_document_stream
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +23,8 @@ async def upload_new_document(
     # This line tells FastAPI to generate a "Choose File" button in Swagger UI
     file: Annotated[UploadFile, File(...)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    case_number: Annotated[str | None, Form()] = None,
+    client_name: Annotated[str | None, Form()] = None,
 ):
     """Compresses a file with Zstandard, streams to SeaweedFS, and saves metadata."""
 
@@ -57,13 +59,18 @@ async def upload_new_document(
     try:
         await upload_document_stream(file, unique_id)
     except Exception as e:  # noqa: BLE001
+        print(f"❌ SEAWEEDFS UPLOAD ERROR: {e!s}")
         raise HTTPException(
             status_code=500, detail=f"Failed to stream file to SeaweedFS: {e!s}"
         )
 
     # 6. Save the metadata to PostgreSQL (Now marked as compressed!)
     new_doc = Document(
-        filename=file.filename, seaweedfs_file_id=unique_id, is_compressed=True
+        filename=file.filename,
+        seaweedfs_file_id=unique_id,
+        is_compressed=True,
+        case_number=case_number,
+        client_name=client_name,
     )
 
     db.add(new_doc)

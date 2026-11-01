@@ -11,6 +11,10 @@ class DocumentCreate(BaseModel):
     is_compressed: bool = Field(
         default=False, description="Whether the file was compressed"
     )
+    case_number: str | None = Field(
+        default=None, description="The associated case number"
+    )
+    client_name: str | None = Field(default=None, description="The associated client")
 
 
 class DocumentResponse(DocumentCreate):

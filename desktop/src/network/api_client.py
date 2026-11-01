@@ -70,17 +70,27 @@ class ApiClient:
     def post(self, url: str, **kwargs: Any) -> httpx.Response:
         return self.request("POST", url, **kwargs)
 
-    def upload_document(self, file_path: str) -> httpx.Response:
+    def upload_document(
+        self, file_path: str, case_number: str = "", client_name: str = ""
+    ) -> httpx.Response:
         path = Path(file_path)
         content_type = {
             ".pdf": "application/pdf",
             ".txt": "text/plain",
         }.get(path.suffix.lower(), "application/octet-stream")
 
+        # Build the form data payload
+        data = {}
+        if case_number:
+            data["case_number"] = case_number
+        if client_name:
+            data["client_name"] = client_name
+
         with path.open("rb") as document_file:
             return self.post(
                 "documents/",
                 files={"file": (path.name, document_file, content_type)},
+                data=data,
             )
 
     def put(self, url: str, **kwargs: Any) -> httpx.Response:

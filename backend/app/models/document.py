@@ -17,3 +17,5 @@ class Document(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     is_compressed: Mapped[bool] = mapped_column(Boolean, default=False)
+    case_number: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    client_name: Mapped[str | None] = mapped_column(String, nullable=True, index=True)

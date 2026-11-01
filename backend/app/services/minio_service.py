@@ -2,12 +2,22 @@ import os
 from collections.abc import AsyncGenerator
 
 import aioboto3  # type: ignore
+from botocore.config import Config
 from fastapi import UploadFile
 
-S3_ENDPOINT = os.getenv("S3_ENDPOINT", "http://localhost:8333")
-S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "admin")
-S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "admin_secret")
-BUCKET_NAME = os.getenv("BUCKET_NAME", "legal-docs")
+# Read from the exact variables used in your .env file
+raw_endpoint = os.getenv("MINIO_URL", "127.0.0.1:8333")
+# boto3 strictly requires the http:// prefix
+S3_ENDPOINT = (
+    raw_endpoint if raw_endpoint.startswith("http") else f"http://{raw_endpoint}"
+)
+
+S3_ACCESS_KEY = os.getenv("MINIO_ROOT_USER", "admin")
+S3_SECRET_KEY = os.getenv("MINIO_ROOT_PASSWORD", "admin_secret")
+BUCKET_NAME = os.getenv("MINIO_BUCKET_NAME", "legaldms")
+
+# SeaweedFS strictly requires AWS Signature Version 4
+s3_config = Config(signature_version="s3v4")
 
 
 async def upload_document_stream(file: UploadFile, unique_file_id: str) -> None:
@@ -21,6 +31,7 @@ async def upload_document_stream(file: UploadFile, unique_file_id: str) -> None:
         endpoint_url=S3_ENDPOINT,
         aws_access_key_id=S3_ACCESS_KEY,
         aws_secret_access_key=S3_SECRET_KEY,
+        config=s3_config,
     ) as s3_client:
         await s3_client.upload_fileobj(  # type: ignore
             file.file,
@@ -38,6 +49,7 @@ async def download_document_stream(unique_file_id: str) -> AsyncGenerator[bytes,
         endpoint_url=S3_ENDPOINT,
         aws_access_key_id=S3_ACCESS_KEY,
         aws_secret_access_key=S3_SECRET_KEY,
+        config=s3_config,
     ) as s3_client:
         response = await s3_client.get_object(Bucket=BUCKET_NAME, Key=unique_file_id)
 
