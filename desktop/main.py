@@ -7,6 +7,7 @@ if __package__:
     from .src.views.login_dialog import LoginDialog
 else:
     from src.ui.main_window import MainWindow
+
     from src.views.login_dialog import LoginDialog
 
 

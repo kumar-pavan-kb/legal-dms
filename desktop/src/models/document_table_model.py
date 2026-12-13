@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import (
@@ -60,8 +61,18 @@ class DocumentTableModel(QAbstractTableModel):
             or index.column() >= len(self.DATA_KEYS)
         ):
             return None
-        value = self._documents[index.row()].get(self.DATA_KEYS[index.column()])
-        return "" if value is None else value
+
+        key = self.DATA_KEYS[index.column()]
+        value = self._documents[index.row()].get(key)
+        if value is None:
+            return ""
+        if key == "filename":
+            return str(value).removesuffix(".zst")
+        if key == "upload_date":
+            return self._format_timestamp(value)
+        if key == "is_compressed":
+            return "Yes" if bool(value) else "No"
+        return value
 
     def headerData(
         self,
@@ -85,5 +96,21 @@ class DocumentTableModel(QAbstractTableModel):
 
     def get_document_name(self, row: int) -> str:
         if 0 <= row < len(self._documents):
-            return str(self._documents[row].get("filename", "this document"))
+            raw_name = str(self._documents[row].get("filename", "this document"))
+            return raw_name.removesuffix(".zst")
         return "this document"
+
+    @staticmethod
+    def _format_timestamp(raw_value: Any) -> str:
+        if isinstance(raw_value, datetime):
+            return raw_value.astimezone().strftime("%Y-%m-%d %H:%M")
+        text = str(raw_value).strip()
+        if not text:
+            return ""
+        try:
+            parsed = datetime.fromisoformat(text)
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone()
+            return parsed.strftime("%Y-%m-%d %H:%M")
+        except ValueError:
+            return text

@@ -6,6 +6,7 @@ from app.api.v1 import auth, documents
 # Import core infrastructure
 from app.core.database import engine
 from app.models.base import Base
+from app.services.minio_service import ensure_bucket_exists
 from fastapi import FastAPI
 from sqlalchemy import text
 
@@ -17,6 +18,10 @@ async def lifespan(app: FastAPI):
         await connection.execute(text("SELECT 1"))
         await connection.run_sync(Base.metadata.create_all)
         print("🟢 Database connected and tables verified!")
+
+    # Verify SeaweedFS S3 bucket exists
+    await ensure_bucket_exists()
+    print("🟢 SeaweedFS storage bucket verified!")
 
     try:
         yield

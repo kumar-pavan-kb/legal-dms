@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import (
@@ -114,6 +115,9 @@ class UploadDialog(QDialog):
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        self.ok_button = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+        if self.ok_button is not None:
+            self.ok_button.setEnabled(False)
         layout.addWidget(self.buttons)
 
         self.file_btn.clicked.connect(self.browse_file)
@@ -126,7 +130,19 @@ class UploadDialog(QDialog):
         )
         if path:
             self.file_path = path
-            self.file_label.setText(path.split("/")[-1])
+            self.file_label.setText(Path(path).name)
+            if self.ok_button is not None:
+                self.ok_button.setEnabled(True)
+
+    def accept(self) -> None:
+        if not self.file_path:
+            QMessageBox.warning(
+                self,
+                "Missing Document",
+                "Please click Browse... and select a PDF file before uploading.",
+            )
+            return
+        super().accept()
 
 
 class DocumentView(QWidget):
