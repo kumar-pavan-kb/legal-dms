@@ -8,8 +8,12 @@ from app.models.document import Document
 from app.schemas.doc_schema import DocumentResponse
 
 # Import your SeaweedFS streaming service
-from app.services.minio_service import download_document_stream, upload_document_stream
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from app.services.minio_service import (
+    delete_document_stream,
+    download_document_stream,
+    upload_document_stream,
+)
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -122,3 +126,21 @@ async def stream_document(
             "Accept-Ranges": "bytes",
         },
     )
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(
+    document_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    result = await db.execute(select(Document).where(Document.id == document_id))
+    document = result.scalar_one_or_none()
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found",
+        )
+
+    await delete_document_stream(document.seaweedfs_file_id)
+    await db.delete(document)
+    await db.commit()

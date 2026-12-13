@@ -103,6 +103,9 @@ class ApiClient:
     def delete(self, url: str, **kwargs: Any) -> httpx.Response:
         return self.request("DELETE", url, **kwargs)
 
+    def delete_document(self, document_id: int) -> httpx.Response:
+        return self.delete(f"documents/{document_id}")
+
     def close(self) -> None:
         self._client.close()
 

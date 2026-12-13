@@ -1,9 +1,17 @@
 from typing import Any
 
-from PySide6.QtCore import QModelIndex, Qt, QThread, QUrl, Signal
+from PySide6.QtCore import (
+    QModelIndex,
+    QSortFilterProxyModel,
+    Qt,
+    QThread,
+    QUrl,
+    Signal,
+)
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -53,8 +61,31 @@ class DocumentUploaderThread(QThread):
             self.error_signal.emit(str(error))
 
 
+class DocumentDeleterThread(QThread):
+    success_signal = Signal(int)
+    error_signal = Signal(str)
+
+    def __init__(
+        self,
+        client: ApiClient,
+        document_id: int,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._client = client
+        self.document_id = document_id
+
+    def run(self) -> None:
+        try:
+            response = self._client.delete_document(self.document_id)
+            response.raise_for_status()
+            self.success_signal.emit(self.document_id)
+        except Exception as error:  # noqa: BLE001
+            self.error_signal.emit(str(error))
+
+
 class UploadDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Upload Legal Document")
         self.resize(400, 150)
@@ -89,7 +120,7 @@ class UploadDialog(QDialog):
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
 
-    def browse_file(self):
+    def browse_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Select PDF", "", "PDF Files (*.pdf);;All Files (*)"
         )
@@ -104,22 +135,46 @@ class DocumentView(QWidget):
 
         self.api_client = ApiClient()
         self.document_fetcher = DocumentFetcherThread(self.api_client)
+        self._active_document_id: int | None = None
 
         # Main Splitter Layout
         self.main_layout = QVBoxLayout(self)
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.main_layout.addWidget(self.splitter)
 
-        # --- Left Pane: Controls & Table ---
+        # --- Left Pane: Controls, Search & Table ---
         self.left_pane = QWidget()
         self.left_layout = QVBoxLayout(self.left_pane)
         self.left_layout.setContentsMargins(0, 0, 0, 0)
 
         self.upload_button = QPushButton("Upload Legal Document")
-        self.fetch_button = QPushButton("Refresh Docket")
-        self.table_view = QTableView()
 
-        # Apply a basic modern QSS style to the table
+        action_row = QHBoxLayout()
+        self.fetch_button = QPushButton("Refresh Docket")
+        self.delete_button = QPushButton("Delete Selected")
+        action_row.addWidget(self.fetch_button)
+        action_row.addWidget(self.delete_button)
+
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText(
+            "Filter by filename, case number, or client..."
+        )
+        self.search_input.setClearButtonEnabled(True)
+
+        self.source_model = DocumentTableModel([])
+        self.proxy_model = QSortFilterProxyModel(self)
+        self.proxy_model.setSourceModel(self.source_model)
+        self.proxy_model.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.proxy_model.setFilterKeyColumn(-1)
+
+        self.table_view = QTableView()
+        self.table_view.setModel(self.proxy_model)
+        self.table_view.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self.table_view.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
         self.table_view.setStyleSheet("""
             QTableView {
                 background-color: #f8f9fa;
@@ -137,7 +192,8 @@ class DocumentView(QWidget):
         self.table_view.setAlternatingRowColors(True)
 
         self.left_layout.addWidget(self.upload_button)
-        self.left_layout.addWidget(self.fetch_button)
+        self.left_layout.addLayout(action_row)
+        self.left_layout.addWidget(self.search_input)
         self.left_layout.addWidget(self.table_view)
 
         # --- Right Pane: Integrated PDF Viewer ---
@@ -156,7 +212,7 @@ class DocumentView(QWidget):
         self.web_view.settings().setAttribute(
             QWebEngineSettings.WebAttribute.PluginsEnabled, True
         )
-        self.web_view.hide()  # Hide until a document is selected
+        self.web_view.hide()
 
         self.right_layout.addWidget(self.viewer_label)
         self.right_layout.addWidget(self.web_view)
@@ -170,6 +226,8 @@ class DocumentView(QWidget):
         self.fetch_button.clicked.connect(self.document_fetcher.start)
         self.document_fetcher.success_signal.connect(self.on_documents_fetched)
         self.upload_button.clicked.connect(self._select_and_upload_file)
+        self.delete_button.clicked.connect(self._confirm_and_delete_selected)
+        self.search_input.textChanged.connect(self.proxy_model.setFilterFixedString)
         self.table_view.doubleClicked.connect(self._on_row_double_clicked)
 
         # Fetch documents on load
@@ -204,16 +262,69 @@ class DocumentView(QWidget):
             self, "Upload Failed", f"Could not upload document:\n{error}"
         )
 
+    def _confirm_and_delete_selected(self) -> None:
+        proxy_index = self.table_view.currentIndex()
+        if not proxy_index.isValid():
+            QMessageBox.information(
+                self, "No Selection", "Select a document row to delete first."
+            )
+            return
+
+        source_index = self.proxy_model.mapToSource(proxy_index)
+        source_row = source_index.row()
+        document_id = self.source_model.get_document_id(source_row)
+        if document_id is None:
+            return
+
+        filename = self.source_model.get_document_name(source_row)
+        reply = QMessageBox.question(
+            self,
+            "Confirm Permanent Deletion",
+            f"Permanently delete '{filename}' from SeaweedFS and the database?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        self.delete_button.setEnabled(False)
+        self.delete_button.setText("Deleting...")
+
+        self.deleter = DocumentDeleterThread(self.api_client, document_id, self)
+        self.deleter.success_signal.connect(self._on_delete_success)
+        self.deleter.error_signal.connect(self._on_delete_error)
+        self.deleter.start()
+
+    def _on_delete_success(self, deleted_id: int) -> None:
+        self.delete_button.setEnabled(True)
+        self.delete_button.setText("Delete Selected")
+
+        if self._active_document_id == deleted_id:
+            self._active_document_id = None
+            self.web_view.setUrl(QUrl("about:blank"))
+            self.web_view.hide()
+            self.viewer_label.show()
+
+        self.document_fetcher.start()
+
+    def _on_delete_error(self, error: str) -> None:
+        self.delete_button.setEnabled(True)
+        self.delete_button.setText("Delete Selected")
+        QMessageBox.critical(
+            self, "Deletion Failed", f"Could not delete document:\n{error}"
+        )
+
     def on_documents_fetched(self, data: list[dict[str, Any]]) -> None:
-        model = DocumentTableModel(data)
-        self.table_view.setModel(model)
+        self.source_model = DocumentTableModel(data)
+        self.proxy_model.setSourceModel(self.source_model)
         self.table_view.resizeColumnsToContents()
 
     def _on_row_double_clicked(self, index: QModelIndex) -> None:
-        id_index = index.siblingAtColumn(3)
-        document_id = id_index.data()
+        source_index = self.proxy_model.mapToSource(index)
+        document_id = self.source_model.get_document_id(source_index.row())
 
-        if document_id:
+        if document_id is not None:
+            self._active_document_id = document_id
             self.viewer_label.hide()
             self.web_view.show()
             url = QUrl(f"http://127.0.0.1:8000/api/v1/documents/{document_id}/stream")

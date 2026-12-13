@@ -9,8 +9,22 @@ from PySide6.QtCore import (
 
 
 class DocumentTableModel(QAbstractTableModel):
-    HEADERS = ("Filename", "Upload Date", "Compressed", "ID")
-    DATA_KEYS = ("filename", "upload_date", "is_compressed", "id")
+    HEADERS = (
+        "Filename",
+        "Case Number",
+        "Client Name",
+        "Upload Date",
+        "Compressed",
+        "ID",
+    )
+    DATA_KEYS = (
+        "filename",
+        "case_number",
+        "client_name",
+        "upload_date",
+        "is_compressed",
+        "id",
+    )
 
     def __init__(
         self,
@@ -46,7 +60,8 @@ class DocumentTableModel(QAbstractTableModel):
             or index.column() >= len(self.DATA_KEYS)
         ):
             return None
-        return self._documents[index.row()].get(self.DATA_KEYS[index.column()])
+        value = self._documents[index.row()].get(self.DATA_KEYS[index.column()])
+        return "" if value is None else value
 
     def headerData(
         self,
@@ -61,3 +76,14 @@ class DocumentTableModel(QAbstractTableModel):
         ):
             return self.HEADERS[section]
         return None
+
+    def get_document_id(self, row: int) -> int | None:
+        if 0 <= row < len(self._documents):
+            doc_id = self._documents[row].get("id")
+            return int(doc_id) if doc_id is not None else None
+        return None
+
+    def get_document_name(self, row: int) -> str:
+        if 0 <= row < len(self._documents):
+            return str(self._documents[row].get("filename", "this document"))
+        return "this document"
