@@ -3,6 +3,11 @@ import uuid
 from typing import Annotated
 
 import zstandard as zstd
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.database import get_db
 from app.models.document import Document
 from app.schemas.doc_schema import DocumentResponse
@@ -13,10 +18,6 @@ from app.services.minio_service import (
     download_document_stream,
     upload_document_stream,
 )
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import StreamingResponse
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Documents"])
 
@@ -107,8 +108,12 @@ async def stream_document(
     async def decompressed_generator():
         decompressor = zstd.ZstdDecompressor().decompressobj()
         async for chunk in raw_stream:
-            # Decompress each 64KB chunk on the fly as it arrives from SeaweedFS
-            yield decompressor.decompress(chunk)
+            data = decompressor.decompress(chunk)
+            if data:
+                yield data
+        tail = decompressor.flush()
+        if tail:
+            yield tail
 
     final_stream = decompressed_generator() if doc.is_compressed else raw_stream
     clean_filename = doc.filename.replace(".zst", "")
@@ -123,7 +128,6 @@ async def stream_document(
         media_type=content_type,
         headers={
             "Content-Disposition": f'inline; filename="{clean_filename}"',
-            "Accept-Ranges": "bytes",
         },
     )
 

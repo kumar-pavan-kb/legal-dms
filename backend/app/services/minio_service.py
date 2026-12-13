@@ -72,8 +72,13 @@ async def download_document_stream(file_id: str) -> AsyncGenerator[bytes, None]:
     ) as s3_client:
         response = await s3_client.get_object(Bucket=BUCKET_NAME, Key=file_id)
         async with response["Body"] as stream:
-            while chunk := await stream.read(65536):
-                yield chunk
+            if hasattr(stream, "content"):
+                async for chunk in stream.content.iter_chunked(65536):
+                    yield chunk
+            else:
+                data = await stream.read()
+                if data:
+                    yield data
 
 
 async def delete_document_stream(file_id: str) -> None:
