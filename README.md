@@ -9,10 +9,10 @@ A local-first Document Management System built with an asynchronous FastAPI back
 ![Docker](https://img.shields.io/badge/Infra-Docker%20Compose-2496ED)
 
 ---
-
 ## Preview
 
-> *Add 2–3 screenshots here (Login Screen, Split-Pane Docket & Embedded PDF Viewer, Metadata Upload Dialog) via GitHub's web editor by dragging and dropping PNGs.*
+<img width="1882" height="597" alt="Legal DMS Split-Pane Workspace" src="https://github.com/user-attachments/assets/3b16d7d9-300b-4f4b-84f4-f6131f68670f" />
+
 
 ---
 
