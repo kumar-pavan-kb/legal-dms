@@ -20,10 +20,11 @@ class ApiClient:
         if getattr(self, "_initialized", False):
             return
 
-        api_base_url = base_url or os.getenv(
-            "LEGAL_DMS_API_URL", "http://127.0.0.1:8000/api/v1"
+        api_base_url = (
+            base_url or os.getenv("LEGAL_DMS_API_URL") or "http://127.0.0.1:8000/api/v1"
         )
         self._client = httpx.Client(base_url=api_base_url.rstrip("/"), timeout=timeout)
+
         self._token: str | None = None
         self._initialized = True
 

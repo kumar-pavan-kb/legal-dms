@@ -1,6 +1,11 @@
 from typing import Any
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QModelIndex,
+    QPersistentModelIndex,
+    Qt,
+)
 
 
 class DocumentTableModel(QAbstractTableModel):
@@ -15,23 +20,25 @@ class DocumentTableModel(QAbstractTableModel):
         super().__init__(parent)
         self._documents = documents
 
-    def rowCount(self, parent: QModelIndex | None = None) -> int:
-        if parent is None:
-            parent = QModelIndex()
-        if parent.isValid():
+    def rowCount(
+        self, parent: QModelIndex | QPersistentModelIndex | None = None
+    ) -> int:
+        if parent is not None and parent.isValid():
             return 0
         return len(self._documents)
 
-    def columnCount(self, parent: QModelIndex | None = None) -> int:
-        if parent is None:
-            parent = QModelIndex()
-        if parent.isValid():
+    def columnCount(
+        self, parent: QModelIndex | QPersistentModelIndex | None = None
+    ) -> int:
+        if parent is not None and parent.isValid():
             return 0
         return len(self.HEADERS)
 
     def data(
-        self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole
-    ) -> Any | None:
+        self,
+        index: QModelIndex | QPersistentModelIndex,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ) -> Any:
         if (
             not index.isValid()
             or role != Qt.ItemDataRole.DisplayRole
