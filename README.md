@@ -17,7 +17,6 @@ A local-first Document Management System built with an asynchronous FastAPI back
 ---
 
 ## Architecture
-
 ## Architecture
 
 ```mermaid
@@ -83,6 +82,12 @@ flowchart TB
     class Auth,Docs,ORM apiNode
     class Zstd,S3 hotPathNode
     class PG,SW,RD infraNode
+```
+
+<details>
+<summary><b>View Request Lifecycle: Ingestion & Zero-Disk Streaming Sequence</b></summary>
+
+```mermaid
 sequenceDiagram
     autonumber
     actor Advocate
@@ -122,6 +127,9 @@ sequenceDiagram
         Zstd-->>API: Final tail bytes
         API-->>Qt: Complete stream -> Inline PDF render
     end
+```
+
+</details>
 
 
 ---
