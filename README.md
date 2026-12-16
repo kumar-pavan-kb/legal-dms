@@ -17,7 +17,6 @@ A local-first Document Management System built with an asynchronous FastAPI back
 ---
 
 ## Architecture
-## Architecture
 
 ```mermaid
 flowchart TB
