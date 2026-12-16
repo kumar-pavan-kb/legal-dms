@@ -1,6 +1,5 @@
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
 from app.core.config import database_url_for_asyncpg
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 # Create the asynchronous engine and a factory for request-level sessions
 engine = create_async_engine(database_url_for_asyncpg(), pool_pre_ping=True)

@@ -18,29 +18,111 @@ A local-first Document Management System built with an asynchronous FastAPI back
 
 ## Architecture
 
-```text
-+-----------------------------------+
-|     PySide6 Desktop Client        |
-|  - Split-Pane Docket & PDF Viewer |
-|  - QSortFilterProxyModel Search   |
-|  - Async QThread / HTTPX Workers  |
-+-----------------+-----------------+
-                  | REST API (JWT Bearer Auth)
-                  v
-+-----------------------------------+
-|         FastAPI Backend           |
-|  - Async SQLAlchemy 2.0 + Alembic |
-|  - Zstandard (.zst) Compression   |
-|  - Chunked Stream Upload/Download |
-+--------+-----------------+--------+
-         |                 |
-         v                 v
-+-----------------+ +---------------+ +-----------+
-|   PostgreSQL    | |   SeaweedFS   | |   Redis   |
-|   (Metadata)    | |  (S3 API v4)  | |  (Cache)  |
-+-----------------+ +---------------+ +-----------+
-       All infrastructure containerized via Docker
-```
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Client ["Desktop Client Layer — PySide6 (Qt6) / PyInstaller Binary"]
+        direction LR
+        UI["<b>Split-Pane Workspace</b><br/>QTableView · QSortFilterProxyModel<br/>UploadDialog (Case & Client Metadata)"]
+        Viewer(["<b>Embedded PDF Viewer</b><br/>QWebEngineView (Chromium)<br/>Zero-Disk Inline Rendering"])
+        Workers["<b>Background QThreads</b><br/>Fetcher · Uploader · Deleter<br/>Non-Blocking Signals & Slots"]
+        HttpClient["<b>ApiClient (httpx)</b><br/>Thread-Safe REST Client<br/>JWT Bearer Auth"]
+
+        UI <-->|"Qt Signals / Slots"| Workers
+        Workers --> HttpClient
+    end
+
+    subgraph Backend ["Backend API Layer — Async FastAPI (Uvicorn ASGI)"]
+        direction TB
+        subgraph Routers ["REST API Routers (/api/v1)"]
+            direction LR
+            Auth["<b>Auth Router</b><br/>POST /auth/login<br/>JWT + bcrypt"]
+            Docs["<b>Documents Router</b><br/>POST /upload · GET /<br/>GET /{id}/stream · DELETE /{id}"]
+        end
+
+        subgraph Engine ["Core Async Services & Streaming Pipeline"]
+            direction LR
+            Zstd["<b>Zstandard Stream Engine</b><br/>Upload: ZstdCompressor(level=3)<br/>Stream: ZstdDecompressor + flush()<br/>~64 KB Constant RAM / Stream"]
+            S3["<b>Object Storage Service</b><br/>aioboto3 Async S3v4 Client<br/>iter_chunked(65536)<br/>Startup Bucket Self-Healing"]
+            ORM["<b>Async Data Layer</b><br/>SQLAlchemy 2.0 AsyncSession<br/>asyncpg Connection Pool"]
+        end
+
+        Auth --> ORM
+        Docs -->|"Metadata CRUD"| ORM
+        Docs <==>|"64 KB Chunked Pipeline"| Zstd
+        Zstd <==>|"Compressed .zst Stream"| S3
+    end
+
+    subgraph Infra ["Local Infrastructure Layer — Docker Compose"]
+        direction LR
+        PG[("<b>PostgreSQL 16</b><br/>documents · users<br/>ACID Metadata & Indexes")]
+        SW[("<b>SeaweedFS (S3 :8333)</b><br/>Bucket: legaldms<br/>UUID-Keyed .zst Blobs")]
+        RD[("<b>Redis 7 (:6379)</b><br/>In-Memory Cache<br/>Session & Token State")]
+    end
+
+    HttpClient -->|"JSON + JWT"| Auth
+    HttpClient <-->|"REST Metadata"| Docs
+    Docs ==>|"StreamingResponse (application/pdf)"| Viewer
+    ORM <-->|"Async TCP (:5432)"| PG
+    S3 <==>|"Async S3 Put / Get / Delete"| SW
+    Docs -.->|"State / Cache"| RD
+
+    style Client fill:none,stroke:#38bdf8,stroke-width:1.5px,stroke-dasharray:5 5
+    style Backend fill:none,stroke:#2dd4bf,stroke-width:1.5px,stroke-dasharray:5 5
+    style Routers fill:none,stroke:#64748b,stroke-width:1px,stroke-dasharray:3 3
+    style Engine fill:none,stroke:#818cf8,stroke-width:1px,stroke-dasharray:3 3
+    style Infra fill:none,stroke:#fb7185,stroke-width:1.5px,stroke-dasharray:5 5
+
+    classDef clientNode fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+    classDef apiNode fill:#042f2e,stroke:#2dd4bf,stroke-width:2px,color:#f0fdfa
+    classDef hotPathNode fill:#1e1b4b,stroke:#818cf8,stroke-width:2.5px,color:#eef2ff
+    classDef infraNode fill:#271219,stroke:#fb7185,stroke-width:2px,color:#fff1f2
+
+    class UI,Viewer,Workers,HttpClient clientNode
+    class Auth,Docs,ORM apiNode
+    class Zstd,S3 hotPathNode
+    class PG,SW,RD infraNode
+sequenceDiagram
+    autonumber
+    actor Advocate
+    participant Qt as PySide6 Client
+    participant API as FastAPI Backend
+    participant Zstd as Zstandard Engine
+    participant S3 as SeaweedFS (S3)
+    participant DB as PostgreSQL
+
+    rect rgba(56, 189, 248, 0.08)
+        Note over Advocate,DB: 1. Document Ingestion Pipeline
+        Advocate->>Qt: Select PDF + Case/Client Metadata
+        Qt->>API: POST /api/v1/documents/upload (QThread + Multipart)
+        API->>Zstd: Compress payload (level=3)
+        Zstd-->>API: Compressed .zst stream
+        API->>S3: upload_fileobj(Bucket="legaldms", Key=UUID)
+        S3-->>API: 200 OK
+        API->>DB: INSERT Document metadata (is_compressed=True)
+        DB-->>API: Committed Row
+        API-->>Qt: 200 DocumentResponse (JSON)
+    end
+
+    rect rgba(129, 140, 248, 0.10)
+        Note over Advocate,DB: 2. Constant-Memory Streaming Viewer Pipeline
+        Advocate->>Qt: Double-click docket row
+        Qt->>API: QWebEngineView GET /api/v1/documents/{id}/stream
+        API->>DB: SELECT seaweedfs_file_id, filename, is_compressed
+        DB-->>API: Metadata Record
+        API->>S3: get_object(Key=seaweedfs_file_id)
+        loop Every 64 KB Chunk (iter_chunked)
+            S3-->>API: Compressed .zst chunk
+            API->>Zstd: decompressor.decompress(chunk)
+            Zstd-->>API: Raw PDF bytes
+            API-->>Qt: StreamingResponse chunk (application/pdf)
+        end
+        API->>Zstd: decompressor.flush()
+        Zstd-->>API: Final tail bytes
+        API-->>Qt: Complete stream -> Inline PDF render
+    end
+
 
 ---
 
