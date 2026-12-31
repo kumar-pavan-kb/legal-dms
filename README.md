@@ -1,5 +1,8 @@
 # Legal DMS
 
+![IBM LinuxONE s390x CI](https://github.com/kumar-pavan-kb/legal-dms/actions/workflows/s390x-ci.yml/badge.svg)
+
+
 A local-first Document Management System built with an asynchronous FastAPI backend, Zstandard-compressed S3 object storage, PostgreSQL metadata persistence, and a native PySide6 desktop client. Engineered for low-latency PDF streaming, real-time docket search, and deterministic local deployment without external cloud dependencies.
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
