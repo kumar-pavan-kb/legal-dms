@@ -1,0 +1,6 @@
+- Date & Sprint Phase: Dec 31, 2026 — Sprint 1A (s390x Baseline & Security Audit)
+- Concept / Subsystem Touched: GCC Sanitizers on s390x (ld/libtsan) & Linux Socket Exposure (ss -tuln)
+- Hypothesis / Expected Behavior: Both ASan and TSan link cleanly on Ubuntu 24.04 s390x; only SSH listens publicly after Datathon cleanup.
+- Actual Observation & Raw Output: ASan OK; TSan failed at link time (cannot find -ltsan). ss -tuln showed only 0.0.0.0:22 / [::]:22 public; remaining ports bound to 127.0.0.x.
+- Root Cause & Decision: Ubuntu 24.04 s390x omits libtsan -> use ASan + Valgrind on s390x CI and TSan on x86_64. Confirmed zero leftover Jupyter/Uvicorn exposure before daemonizing CI runner.
+- 1-Sentence Interview Takeaway: Always probe architecture-specific toolchain limits and audit listening sockets (0.0.0.0 vs 127.0.0.1) before putting a remote Linux server into CI.
