@@ -1,0 +1,40 @@
+name: IBM LinuxONE s390x CI
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  verify-s390x:
+    runs-on: [self-hosted, s390x]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Verify IBM z17 s390x Environment
+        run: |
+          uname -a
+          lscpu | head -n 20
+          g++ --version | head -n 1
+          python3 --version
+
+      - name: Big-Endian & ASan/UBSan Sanity Check
+        run: |
+          cat << 'EOF' > test_s390x.cpp
+          #include <arpa/inet.h>
+          #include <cstdint>
+          #include <iostream>
+
+          int main() {
+              uint32_t host_val = 0x12345678;
+              uint32_t net_val = htonl(host_val);
+              std::cout << "Big-Endian (s390x): "
+                        << (host_val == net_val ? "TRUE" : "FALSE") << "\n";
+              return (host_val == net_val) ? 0 : 1;
+          }
+          EOF
+          g++ -std=c++20 -O2 -Wall -Wextra -fsanitize=address,undefined test_s390x.cpp -o test_s390x
+          ./test_s390x
+          rm -f test_s390x.cpp test_s390x
